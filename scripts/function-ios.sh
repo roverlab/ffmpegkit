@@ -399,20 +399,57 @@ get_ldflags() {
     local BITCODE_FLAGS="-fembed-bitcode -Wc,-fembed-bitcode"
   fi
 
+  # Symbol hiding: only export FFmpegKit public API
+  local HIDE_SYMBOLS_FLAGS=""
+  if [[ -n ${FFMPEG_KIT_HIDE_SYMBOLS} ]]; then
+    if [[ "$1" == "ffmpeg-kit" ]]; then
+      # Export only FFmpegKit public symbols
+      local SYMBOLS_FILE="${BASEDIR}/tools/symbols/ffmpegkit_exported_symbols.txt"
+      mkdir -p "$(dirname ${SYMBOLS_FILE})" 2>/dev/null
+      if [[ ! -f "${SYMBOLS_FILE}" ]]; then
+        cat > "${SYMBOLS_FILE}" << 'EOF'
+FFmpegKit_
+FFprobeKit_
+FFmpegKitConfig_
+AbstractSession_
+ArchDetect_
+AtomicLong_
+Chapter_
+FFmpegSession_
+FFprobeSession_
+MediaInformation_
+MediaInformationJsonParser_
+MediaInformationSession_
+Packages_
+ReturnCode_
+Session_
+Statistics_
+StreamInformation_
+Log_
+Level_
+EOF
+      fi
+      HIDE_SYMBOLS_FLAGS="-Wl,-exported_symbols_list,${SYMBOLS_FILE}"
+    else
+      # Hide ALL symbols for ffmpeg and external libraries
+      HIDE_SYMBOLS_FLAGS="-Wl,-exported_symbols_list,/dev/null"
+    fi
+  fi
+
   case $1 in
   ffmpeg-kit)
     case ${ARCH} in
     armv7 | armv7s | arm64 | arm64e | *-mac-catalyst)
-      echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${BITCODE_FLAGS} ${OPTIMIZATION_FLAGS}"
+      echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${BITCODE_FLAGS} ${OPTIMIZATION_FLAGS} ${HIDE_SYMBOLS_FLAGS}"
       ;;
     *)
-      echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${OPTIMIZATION_FLAGS}"
+      echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${OPTIMIZATION_FLAGS} ${HIDE_SYMBOLS_FLAGS}"
       ;;
     esac
     ;;
   *)
     # NOTE THAT ffmpeg ALSO NEEDS BITCODE, IT IS ENABLED IN ffmpeg.sh
-    echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${OPTIMIZATION_FLAGS}"
+    echo "${ARCH_FLAGS} ${LINKED_LIBRARIES} ${COMMON_FLAGS} ${OPTIMIZATION_FLAGS} ${HIDE_SYMBOLS_FLAGS}"
     ;;
   esac
 }
